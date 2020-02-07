@@ -2000,6 +2000,7 @@ class courselib_test extends advanced_testcase {
         $course = $this->getDataGenerator()->create_course((object)['visible' => 1]);
 
         $editedcourse = $DB->get_record('course', ['id' => $course->id]);
+        $oldcourse = course_get_format($course->id)->get_course();
         $editedcourse->visible = 0;
 
         // Update course and catch course_updated event.
@@ -2015,10 +2016,16 @@ class courselib_test extends advanced_testcase {
             'fullname' => $course->fullname,
             'updatedfields' => [
                 'visible' => 0
-            ]
+            ],
+            'olddata' => (array)$oldcourse,
         ];
-        $this->assertEquals($otherdata, $event->other);
+        $eventdata = $event->get_data();
 
+        // Manually remove timemodified from changed course fields.
+        // This can happen if using a slow test machine.
+        unset($eventdata['other']['updatedfields']['timemodified']);
+
+        $this->assertEquals($otherdata, $eventdata['other']);
     }
 
     /**

@@ -67,12 +67,17 @@ This is a notification that your enrolment in the course \'{$a->course}\' is due
 If you need help, please contact {$a->enroller}.';
 $string['expirynotifyall'] = 'Teacher and enrolled user';
 $string['expirynotifyenroller'] = 'Teacher only';
+$string['generatefailed'] = 'Generation failed for given parameters. Ensure enrolment ID and course ID are aligned.';
 $string['groupkey'] = 'Use group enrolment keys';
 $string['groupkey_desc'] = 'Use group enrolment keys by default.';
 $string['groupkey_help'] = 'In addition to restricting access to the course to only those who know the key, use of group enrolment keys means users are automatically added to groups when they enrol in the course.
 
 Note: An enrolment key for the course must be specified in the self enrolment settings as well as group enrolment keys in the group settings.';
+$string['insufficientcomplexity'] = 'Unable to generate a key of sufficient complexity with current template. Please manually set enrolment key.';
 $string['keyholder'] = 'You should have received this enrolment key from:';
+$string['keynotused'] = 'If key has not been used';
+$string['keytemplate'] = '{$a} enrol key template';
+$string['keytemplate_help'] = 'Defines the template to be used when generating an {$a} enrol key.';
 $string['longtimenosee'] = 'Unenrol inactive after';
 $string['longtimenosee_help'] = 'If users haven\'t accessed a course for a long time, then they are automatically unenrolled. This parameter specifies that time limit.';
 $string['maxenrolled'] = 'Max enrolled users';
@@ -94,8 +99,14 @@ $string['passwordinvalidhint'] = 'That enrolment key was incorrect, please try a
 (Here\'s a hint - it starts with \'{$a}\')';
 $string['pluginname'] = 'Self enrolment';
 $string['pluginname_desc'] = 'The self enrolment plugin allows users to choose which courses they want to participate in. The courses may be protected by an enrolment key. Internally the enrolment is done via the manual enrolment plugin which has to be enabled in the same course.';
+$string['randomkeylen'] = 'Length random key';
+$string['randomkeylen_help'] = 'Specifies the length of the random part of the enrol key.';
+$string['regenerate'] = 'Regenerate key';
+$string['regenerate_help'] = 'Allow to regenerate the key if any field from the template has been updated.';
 $string['requirepassword'] = 'Require enrolment key';
 $string['requirepassword_desc'] = 'Require enrolment key in new courses and prevent removing of enrolment key from existing courses.';
+$string['restoreregenerate'] = 'Regenerate enrolment key on course restore.';
+$string['restoreregenerate_help'] = 'Regenerate key when restoring a course backup.';
 $string['role'] = 'Default assigned role';
 $string['self:config'] = 'Configure self enrol instances';
 $string['self:enrolself'] = 'Self enrol in course';
