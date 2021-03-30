@@ -2682,5 +2682,14 @@ function xmldb_main_upgrade($oldversion) {
         upgrade_main_savepoint(true, 2021051700.05);
     }
 
+    if ($oldversion < 2021051704.10) {
+        // Start an adhoc task to fix the file timestamps of restored files.
+        $task = new core\task\fix_file_timestamps_task();
+        \core\task\manager::queue_adhoc_task($task);
+
+        // Main savepoint reached.
+        upgrade_main_savepoint(true, 2021051704.10);
+    }
+
     return true;
 }
