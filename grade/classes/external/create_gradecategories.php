@@ -68,7 +68,8 @@ class create_gradecategories extends external_api {
                             'hiddenuntil' => new external_value(PARAM_INT, 'grades hidden until', VALUE_OPTIONAL),
                             'locktime' => new external_value(PARAM_INT, 'lock grades after', VALUE_OPTIONAL),
                             'weightoverride' => new external_value(PARAM_BOOL, 'weight adjusted', VALUE_OPTIONAL),
-                            'aggregationcoef2' => new external_value(PARAM_RAW, 'weight coefficient', VALUE_OPTIONAL),
+                            'aggregationcoef' => new external_value(PARAM_RAW, 'weight coefficient', VALUE_OPTIONAL),
+                            'aggregationcoef2' => new external_value(PARAM_RAW, 'natural weight coefficient', VALUE_OPTIONAL),
                             'parentcategoryid' => new external_value(PARAM_INT, 'The parent category id', VALUE_OPTIONAL),
                             'parentcategoryidnumber' => new external_value(PARAM_TEXT,
                                 'the parent category idnumber', VALUE_OPTIONAL),
@@ -149,6 +150,7 @@ class create_gradecategories extends external_api {
             'grade_item_hiddenuntil' => 0,
             'grade_item_locktime' => 0,
             'grade_item_weightoverride' => 0,
+            'grade_item_aggregationcoef' => 0,
             'grade_item_aggregationcoef2' => 0,
             'parentcategory' => $defaultparentcat->id
         ];
