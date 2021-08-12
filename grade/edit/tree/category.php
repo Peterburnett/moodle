@@ -83,7 +83,11 @@ if ($id) {
     if (!$parent_category) {
         // keep as is
     } else if ($parent_category->aggregation == GRADE_AGGREGATE_SUM or $parent_category->aggregation == GRADE_AGGREGATE_WEIGHTED_MEAN2) {
-        $category->grade_item_aggregationcoef = $category->grade_item_aggregationcoef == 0 ? 0 : 1;
+        $coef = $category->grade_item_aggregationcoef == edit_category_form::AGGREGATION_NATURAL_DEFAULT_COEF
+            ? edit_category_form::AGGREGATION_NATURAL_DEFAULT_COEF
+            : edit_category_form::AGGREGATION_OTHER_DEFAULT_COEF;
+        $category->grade_item_aggregationcoef = $coef;
+
     } else {
         $category->grade_item_aggregationcoef = format_float($category->grade_item_aggregationcoef, 4);
     }
@@ -125,6 +129,14 @@ if ($id) {
     $grade_item = new grade_item(array('courseid'=>$courseid, 'itemtype'=>'manual'), false);
     foreach ($grade_item->get_record_data() as $key => $value) {
         $category->{"grade_item_$key"} = $value;
+    }
+
+    // New categories default to settings suited for natural aggregation.
+    // If the course default category has an aggregation other than natural, override to 1,
+    // Which is correct for any other aggregation.
+    $coursecat = grade_category::fetch_course_category($courseid);
+    if ((int) $coursecat->aggregation !== GRADE_AGGREGATE_SUM) {
+        $category->grade_item_aggregationcoef = edit_category_form::AGGREGATION_OTHER_DEFAULT_COEF;
     }
 }
 
