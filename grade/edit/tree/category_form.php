@@ -115,14 +115,14 @@ class edit_category_form extends moodleform {
         $mform->setType('grade_item_idnumber', PARAM_RAW);
 
         if (!empty($category->id)) {
-            $grade_category = grade_category::fetch(array('id' => $category->id));
-            $grade_item = $grade_category->load_grade_item();
+            $gradecategory = grade_category::fetch(array('id' => $category->id));
+            $gradeitem = $gradecategory->load_grade_item();
 
             // If grades exist set a message so the user knows why they can not alter the grade type or scale.
             // We could never change the grade type for external items, so only need to show this for manual grade items.
-            if ($grade_item->has_overridden_grades()) {
+            if ($gradeitem->has_overridden_grades()) {
                 // Set a message so the user knows why the can not alter the grade type or scale.
-                if ($grade_item->gradetype == GRADE_TYPE_SCALE) {
+                if ($gradeitem->gradetype == GRADE_TYPE_SCALE) {
                     $gradesexistmsg = get_string('modgradecategorycantchangegradetyporscalemsg', 'grades');
                 } else {
                     $gradesexistmsg = get_string('modgradecategorycantchangegradetypemsg', 'grades');
@@ -374,11 +374,11 @@ class edit_category_form extends moodleform {
         }
 
         if ($id = $mform->getElementValue('id')) {
-            $grade_category = grade_category::fetch(array('id' => $id));
-            $grade_item = $grade_category->load_grade_item();
+            $gradecategory = grade_category::fetch(array('id' => $id));
+            $gradeitem = $gradecategory->load_grade_item();
 
             // remove agg coef if not used
-            if ($grade_category->is_course_category()) {
+            if ($gradecategory->is_course_category()) {
                 if ($mform->elementExists('parentcategory')) {
                     $mform->removeElement('parentcategory');
                 }
@@ -391,13 +391,13 @@ class edit_category_form extends moodleform {
                 if ($mform->elementExists('parentcategory')) {
                     $mform->hardFreeze('parentcategory');
                 }
-                $parent_cat = $grade_category->get_parent_category();
-                $mform->setDefault('currentparentaggregation', $this->aggregation_options[$parent_cat->aggregation]);
+                $parentcat = $gradecategory->get_parent_category();
+                $mform->setDefault('currentparentaggregation', $this->aggregation_options[$parentcat->aggregation]);
 
             }
 
             // Prevent the user from using drop lowest/keep highest when the aggregation method cannot handle it.
-            if (!$grade_category->can_apply_limit_rules()) {
+            if (!$gradecategory->can_apply_limit_rules()) {
                 if ($mform->elementExists('keephigh')) {
                     $mform->setConstant('keephigh', 0);
                     $mform->hardFreeze('keephigh');
@@ -408,7 +408,7 @@ class edit_category_form extends moodleform {
                 }
             }
 
-            if ($grade_item->is_calculated()) {
+            if ($gradeitem->is_calculated()) {
                 // following elements are ignored when calculation formula used
                 if ($mform->elementExists('aggregation')) {
                     $mform->removeElement('aggregation');
@@ -428,14 +428,14 @@ class edit_category_form extends moodleform {
             }
 
             // If it is a course category, remove the "required" rule from the "fullname" element
-            if ($grade_category->is_course_category()) {
+            if ($gradecategory->is_course_category()) {
                 unset($mform->_rules['fullname']);
                 $key = array_search('fullname', $mform->_required);
                 unset($mform->_required[$key]);
             }
 
             // If it is a course category and its fullname is ?, show an empty field
-            if ($grade_category->is_course_category() && $mform->getElementValue('fullname') == '?') {
+            if ($gradecategory->is_course_category() && $mform->getElementValue('fullname') == '?') {
                 $mform->setDefault('fullname', '');
             }
             // remove unwanted aggregation options
@@ -443,9 +443,9 @@ class edit_category_form extends moodleform {
                 $allaggoptions = array_keys($this->aggregation_options);
                 $agg_el =& $mform->getElement('aggregation');
                 $visible = explode(',', $CFG->grade_aggregations_visible);
-                if (!is_null($grade_category->aggregation)) {
+                if (!is_null($gradecategory->aggregation)) {
                     // current type is always visible
-                    $visible[] = $grade_category->aggregation;
+                    $visible[] = $gradecategory->aggregation;
                 }
                 foreach ($allaggoptions as $type) {
                     if (!in_array($type, $visible)) {
@@ -482,12 +482,12 @@ class edit_category_form extends moodleform {
 
 /// GRADE ITEM
         if ($id = $mform->getElementValue('id')) {
-            $grade_category = grade_category::fetch(array('id'=>$id));
-            $grade_item = $grade_category->load_grade_item();
+            $gradecategory = grade_category::fetch(array('id' => $id));
+            $gradeitem = $gradecategory->load_grade_item();
 
-            $mform->setDefault('grade_item_hidden', (int) $grade_item->hidden);
+            $mform->setDefault('grade_item_hidden', (int) $gradeitem->hidden);
 
-            if ($grade_item->is_outcome_item()) {
+            if ($gradeitem->is_outcome_item()) {
                 // we have to prevent incompatible modifications of outcomes if outcomes disabled
                 $mform->removeElement('grade_item_grademax');
                 if ($mform->elementExists('grade_item_grademin')) {
@@ -498,12 +498,12 @@ class edit_category_form extends moodleform {
                 $mform->removeElement('grade_item_decimals');
                 $mform->hardFreeze('grade_item_scaleid');
             // Only show the option to rescale grades on a category if its corresponding grade_item has overridden grade_grades.
-            } else if ($grade_item->has_overridden_grades()) {
+            } else if ($gradeitem->has_overridden_grades()) {
                 // Can't change the grade type or the scale if there are grades.
                 $mform->hardFreeze('grade_item_gradetype, grade_item_scaleid');
 
                 // If we are using scles then remove the unnecessary rescale and grade fields.
-                if ($grade_item->gradetype == GRADE_TYPE_SCALE) {
+                if ($gradeitem->gradetype == GRADE_TYPE_SCALE) {
                     $mform->removeElement('grade_item_rescalegrades');
                     $mform->removeElement('grade_item_grademax');
                     if ($mform->elementExists('grade_item_grademin')) {
@@ -519,7 +519,7 @@ class edit_category_form extends moodleform {
             }
 
             //remove the aggregation coef element if not needed
-            if ($grade_item->is_course_item()) {
+            if ($gradeitem->is_course_item()) {
                 if ($mform->elementExists('grade_item_aggregationcoef')) {
                     $mform->removeElement('grade_item_aggregationcoef');
                 }
@@ -531,22 +531,22 @@ class edit_category_form extends moodleform {
                     $mform->removeElement('grade_item_aggregationcoef2');
                 }
             } else {
-                if ($grade_item->is_category_item()) {
-                    $category = $grade_item->get_item_category();
-                    $parent_category = $category->get_parent_category();
+                if ($gradeitem->is_category_item()) {
+                    $category = $gradeitem->get_item_category();
+                    $parentcategory = $category->get_parent_category();
                 } else {
-                    $parent_category = $grade_item->get_parent_category();
+                    $parentcategory = $gradeitem->get_parent_category();
                 }
 
-                $parent_category->apply_forced_settings();
+                $parentcategory->apply_forced_settings();
 
-                if (!$parent_category->is_aggregationcoef_used()) {
+                if (!$parentcategory->is_aggregationcoef_used()) {
                     if ($mform->elementExists('grade_item_aggregationcoef')) {
                         $mform->removeElement('grade_item_aggregationcoef');
                     }
                 } else {
 
-                    $coefstring = $grade_item->get_coefstring();
+                    $coefstring = $gradeitem->get_coefstring();
 
                     if ($coefstring == 'aggregationcoefextrasum' || $coefstring == 'aggregationcoefextraweightsum') {
                         // advcheckbox is not compatible with disabledIf!
@@ -559,15 +559,15 @@ class edit_category_form extends moodleform {
 
                 // Remove fields used by natural weighting if the parent category is not using natural weighting.
                 // Or if the item is a scale and scales are not used in aggregation.
-                if ($parent_category->aggregation != GRADE_AGGREGATE_SUM
-                        || (empty($CFG->grade_includescalesinaggregation) && $grade_item->gradetype == GRADE_TYPE_SCALE)) {
+                if ($parentcategory->aggregation != GRADE_AGGREGATE_SUM
+                        || (empty($CFG->grade_includescalesinaggregation) && $gradeitem->gradetype == GRADE_TYPE_SCALE)) {
                     if ($mform->elementExists('grade_item_weightoverride')) {
                         $mform->removeElement('grade_item_weightoverride');
                     }
                     if ($mform->elementExists('grade_item_aggregationcoef2')) {
                         $mform->removeElement('grade_item_aggregationcoef2');
                     }
-                } else if ($parent_category->is_aggregationcoef_used()) {
+                } else if ($parentcategory->is_aggregationcoef_used()) {
                     // Remove and re-add the new aggregationcoef, so the type is updated.
                     $mform->removeElement('grade_item_aggregationcoef');
                     $mform->insertElementBefore($element, 'id');
@@ -580,10 +580,10 @@ class edit_category_form extends moodleform {
 /// perform extra validation before submission
     function validation($data, $files) {
         global $COURSE;
-        $grade_item = false;
+        $gradeitem = false;
         if ($data['id']) {
-            $grade_category = grade_category::fetch(array('id'=>$data['id']));
-            $grade_item = $grade_category->load_grade_item();
+            $gradecategory = grade_category::fetch(array('id' => $data['id']));
+            $gradeitem = $gradecategory->load_grade_item();
         }
 
         $errors = parent::validation($data, $files);
@@ -602,10 +602,10 @@ class edit_category_form extends moodleform {
              }
         }
 
-        if ($data['id'] && $grade_item->has_overridden_grades()) {
-            if ($grade_item->gradetype == GRADE_TYPE_VALUE) {
-                if (grade_floats_different($data['grade_item_grademin'], $grade_item->grademin) ||
-                    grade_floats_different($data['grade_item_grademax'], $grade_item->grademax)) {
+        if ($data['id'] && $gradeitem->has_overridden_grades()) {
+            if ($gradeitem->gradetype == GRADE_TYPE_VALUE) {
+                if (grade_floats_different($data['grade_item_grademin'], $gradeitem->grademin) ||
+                    grade_floats_different($data['grade_item_grademax'], $gradeitem->grademax)) {
                     if (empty($data['grade_item_rescalegrades'])) {
                         $errors['grade_item_rescalegrades'] = get_string('mustchooserescaleyesorno', 'grades');
                     }
