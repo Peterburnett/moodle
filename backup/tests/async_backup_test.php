@@ -38,10 +38,10 @@ require_once($CFG->libdir . '/completionlib.php');
 class core_backup_async_backup_testcase extends \core_privacy\tests\provider_testcase {
 
     /**
-     * Tests the asynchronous backup.
+     * Setup course for backing up.
      */
-    public function test_async_backup() {
-        global $DB, $CFG, $USER;
+    public function setUp(): void {
+        global $DB, $CFG;
 
         $this->resetAfterTest(true);
         $this->setAdminUser();
@@ -79,10 +79,17 @@ class core_backup_async_backup_testcase extends \core_privacy\tests\provider_tes
         $DB->set_field('course_sections', 'availability', $availability, array(
                 'course' => $course->id, 'section' => 1));
 
-        // Start backup process.
+        $this->course = $course;
+    }
+
+    /**
+     * Tests the asynchronous backup.
+     */
+    public function test_async_backup() {
+        global $DB, $USER;
 
         // Make the backup controller for an async backup.
-        $bc = new backup_controller(backup::TYPE_1COURSE, $course->id, backup::FORMAT_MOODLE,
+        $bc = new backup_controller(backup::TYPE_1COURSE, $this->course->id, backup::FORMAT_MOODLE,
                 backup::INTERACTIVE_YES, backup::MODE_ASYNC, $USER->id);
         $bc->finish_ui();
         $backupid = $bc->get_backupid();
@@ -115,5 +122,46 @@ class core_backup_async_backup_testcase extends \core_privacy\tests\provider_tes
         // Check backup was created successfully.
         $this->assertEquals(backup::STATUS_FINISHED_OK, $postbackuprec->status);
         $this->assertEquals(1.0, $postbackuprec->progress);
+    }
+
+    public function test_complete_async_backup() {
+        global $DB, $USER;
+
+        // Make the backup controller for an async backup.
+        $bc = new backup_controller(backup::TYPE_1COURSE, $this->course->id, backup::FORMAT_MOODLE,
+                backup::INTERACTIVE_YES, backup::MODE_ASYNC, $USER->id);
+        $bc->finish_ui();
+        $backupid = $bc->get_backupid();
+        $bc->destroy();
+
+        // Now hack the record to remove the controller and set the status fields to complete.
+        // This emulates a duplicate run for an already finished controller.
+        $id = $DB->get_field('backup_controllers', 'id', ['backupid' => $backupid]);
+        $data = [
+            'id' => $id,
+            'controller' => '',
+            'progress' =>  1.00000,
+            'status' => backup::STATUS_FINISHED_OK
+        ];
+        $DB->update_record('backup_controllers', $data);
+
+        // Now queue an adhoc task and check it handles and completes gracefully.
+        $asynctask = new \core\task\asynchronous_backup_task();
+        $asynctask->set_blocking(false);
+        $asynctask->set_custom_data(array('backupid' => $backupid));
+        \core\task\manager::queue_adhoc_task($asynctask);
+
+        // We are expecting a specific message output during this test.
+        $this->expectOutputRegex("/invalid controller/");
+
+        // Execute adhoc task.
+        $now = time();
+        $task = \core\task\manager::get_next_adhoc_task($now);
+        $this->assertInstanceOf('\\core\\task\\asynchronous_backup_task', $task);
+        $task->execute();
+        \core\task\manager::adhoc_task_complete($task);
+
+        // Check the task record is removed.
+        $this->assertEquals(0, $DB->count_records('task_adhoc'));
     }
 }
