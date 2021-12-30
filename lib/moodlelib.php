@@ -8246,6 +8246,16 @@ function check_php_version($version='5.2.4') {
 function moodle_needs_upgrading() {
     global $CFG;
 
+    // Say no if there is already an upgrade running.
+    if (!empty($CFG->nomaintenanceupgraderunning)) {
+        // If we get here, but the NO_UPGRADE_RUNNING constant is set,
+        // an upgrade has likely been aborted and will prevent CLI upgrades from ever working again.
+        // This needs to be avoided, so continue with the checks in that case.
+        if (!defined('NO_UPGRADE_RUNNING') || !NO_UPGRADE_RUNNING) {
+            return false;
+        }
+    }
+
     if (empty($CFG->version)) {
         return true;
     }

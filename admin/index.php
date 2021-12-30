@@ -59,6 +59,11 @@ if (!extension_loaded('mbstring')) {
     die();
 }
 
+// If we get here but there is already an upgraderunning, the admin could do something Very Bad.
+if (!empty($CFG->nomaintenanceupgraderunning)) {
+    redirect('/');
+}
+
 define('NO_OUTPUT_BUFFERING', true);
 
 if (isset($_POST['upgradekey'])) {

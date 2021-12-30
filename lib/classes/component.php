@@ -1181,6 +1181,83 @@ $cache = '.var_export($cache, true).';
     }
 
     /**
+     * Returns hash of all core + plugin /db/ directories.
+     *
+     * This is relatively slow and not fully cached, use with care!
+     *
+     * @param array|null $components optional component directory => hash array to use. Only used in PHPUnit.
+     * @return string sha1 hash.
+     */
+    public static function get_all_component_hash(?array $components = null) : string {
+        $tohash = $components ?? self::get_all_directory_hashes();
+        return sha1(serialize($tohash));
+    }
+
+    /**
+     * Get the hashes of all core + plugin /db/ directories.
+     *
+     * @param array|null $components optional component directory array to hash. Only used in PHPUnit.
+     * @return array of directory => hash.
+     */
+    public static function get_all_directory_hashes(?array $components = null) : array {
+        global $CFG;
+
+        self::init();
+
+        // The problem here is tha the component cache might be stable,
+        // we want this to work also on frontpage without resetting the component cache.
+        $usecache = false;
+        if (CACHE_DISABLE_ALL or (defined('IGNORE_COMPONENT_CACHE') and IGNORE_COMPONENT_CACHE)) {
+            $usecache = true;
+        }
+
+        if (!empty($components)) {
+            $directories = $components;
+        } else {
+            $directories = [
+                $CFG->libdir . '/db'
+            ];
+            // For all components, get the directory of the /db directory.
+            $plugintypes = core_component::get_plugin_types();
+            foreach ($plugintypes as $type => $typedir) {
+                if ($usecache) {
+                    $plugs = core_component::get_plugin_list($type);
+                } else {
+                    $plugs = self::fetch_plugins($type, $typedir);
+                }
+                foreach ($plugs as $plug => $fullplug) {
+                    $directories[] = $fullplug . '/db';
+                }
+            }
+        }
+
+        // Now iterate through all the dirs, and map it all to a hash of the directory.
+        $hashes = [];
+        foreach ($directories as $directory) {
+            if (is_dir($directory)) {
+                $scan = scandir($directory);
+                $scanhashes = [];
+                foreach ($scan as $file) {
+                    $file = $directory . '/' . $file;
+                    if (is_dir($file)) {
+                        // Directories here don't matter, moodle doesnt read them.
+                        continue;
+                    } else {
+                        $scanhashes[] = hash_file('sha1', $file);
+                    }
+                }
+                // Finally we can serialize and hash the whole dir.
+                $hashes[$directory] = sha1(serialize($scanhashes));
+            } else {
+                // Just hash an empty string as the non-existing representation.
+                $hashes[$directory] = sha1('');
+            }
+        }
+
+        return $hashes;
+    }
+
+    /**
      * Invalidate opcode cache for given file, this is intended for
      * php files that are stored in dataroot.
      *

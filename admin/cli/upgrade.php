@@ -48,12 +48,14 @@ require_once($CFG->libdir.'/environmentlib.php');
 $lang = isset($SESSION->lang) ? $SESSION->lang : $CFG->lang;
 list($options, $unrecognized) = cli_get_params(
     array(
-        'non-interactive'   => false,
-        'allow-unstable'    => false,
-        'help'              => false,
-        'lang'              => $lang,
-        'verbose-settings'  => false,
-        'is-pending'        => false,
+        'non-interactive'           => false,
+        'allow-unstable'            => false,
+        'help'                      => false,
+        'lang'                      => $lang,
+        'verbose-settings'          => false,
+        'is-pending'                => false,
+        'is-maintenance-required'   => false,
+        'no-maintenance'            => false,
     ),
     array(
         'h' => 'help'
@@ -79,19 +81,30 @@ Please note you must execute this script with the same uid as apache!
 Site defaults may be changed via local/defaults.php.
 
 Options:
---non-interactive     No interactive questions or confirmations
---allow-unstable      Upgrade even if the version is not marked as stable yet,
-                      required in non-interactive mode.
---lang=CODE           Set preferred language for CLI output. Defaults to the
-                      site language if not set. Defaults to 'en' if the lang
-                      parameter is invalid or if the language pack is not
-                      installed.
---verbose-settings    Show new settings values. By default only the name of
-                      new core or plugin settings are displayed. This option
-                      outputs the new values as well as the setting name.
---is-pending          If an upgrade is needed it exits with an error code of
-                      2 so it distinct from other types of errors.
--h, --help            Print out this help
+--non-interactive           No interactive questions or confirmations.
+--allow-unstable            Upgrade even if the version is not marked as stable yet,
+                            required in non-interactive mode.
+--lang=CODE                 Set preferred language for CLI output. Defaults to the
+                            site language if not set. Defaults to 'en' if the lang
+                            parameter is invalid or if the language pack is not
+                            installed.
+--verbose-settings          Show new settings values. By default only the name of
+                            new core or plugin settings are displayed. This option
+                            outputs the new values as well as the setting name.
+--is-pending                If an upgrade is needed it exits with an error code of
+                            2 so it distinct from other types of errors.
+--is-maintenance-required   If the upgrade requires maintenance mode to process the upgrade,
+                            this flag will exit with an error code of 3. If this will not
+                            cause maintenance mode to ever be set, this will exit with code 4.
+--no-maintenance            If possible, force this upgrade to never set maintenance mode.
+                            WARNING: This WILL result in stale caches if a purge is not completed
+                            after the upgrade is complete. This is intended to allow a graceful
+                            purge and rebuild on the new code, AFTER all users have been cut over
+                            to the new code base. All caches EXCEPT Theme cache will require rebuilding.
+                            DO NOT do this if the upgrade contains known breaking changes to the way
+                            data and the database interact. It is intended for very lightweight deployments,
+                            in the order of single lines.
+-h, --help                  Print out this help.
 
 Example:
 \$sudo -u www-data /usr/bin/php admin/cli/upgrade.php
@@ -115,12 +128,37 @@ if ($version < $CFG->version) {
 $oldversion = "$CFG->release ($CFG->version)";
 $newversion = "$release ($version)";
 
+$allhash = core_component::get_all_component_hash();
+if (empty($CFG->allcomponenthash)) {
+    $CFG->allcomponenthash = $allhash;
+}
+if ($options['no-maintenance']) {
+    if ($allhash !== $CFG->allcomponenthash) {
+        // Throw an error here, we can't proceed, this needs to set maintenance.
+        cli_error(get_string('cliupgrademaintenancerequired', 'core_admin'), 3);
+    }
+
+    define('NO_UPGRADE_RUNNING', true);
+    set_config('nomaintenanceupgraderunning', true);
+}
+
 if (!moodle_needs_upgrading()) {
     cli_error(get_string('cliupgradenoneed', 'core_admin', $newversion), 0);
 }
 
-if ($options['is-pending']) {
-    cli_error(get_string('cliupgradepending', 'core_admin'), 2);
+if ($options['is-pending'] || $options['is-maintenance-required']) {
+    if (!$options['is-maintenance-required']) {
+        // If we aren't doing a maintenance check, plain pending check.
+        cli_error(get_string('cliupgradepending', 'core_admin'), 2);
+    } else {
+        // Can we do this safely with no maintenance/outage? Detect if there is a schema or other required change.
+        if ($allhash !== $CFG->allcomponenthash) {
+            // Schema change here, we need to do this in maintenance.
+            cli_error(get_string('cliupgrademaintenancerequired', 'core_admin'), 3);
+        } else {
+            cli_error(get_string('cliupgrademaintenancenotrequired', 'core_admin'), 2);
+        }
+    }
 }
 
 // Test environment first.
@@ -187,12 +225,17 @@ if ($interactive) {
 }
 
 if ($version > $CFG->version) {
-    // We purge all of MUC's caches here.
-    // Caches are disabled for upgrade by CACHE_DISABLE_ALL so we must set the first arg to true.
-    // This ensures a real config object is loaded and the stores will be purged.
-    // This is the only way we can purge custom caches such as memcache or APC.
-    // Note: all other calls to caches will still used the disabled API.
-    cache_helper::purge_all(true);
+
+    // Only purge caches if not doing a no-maintenance, else we will gracefully roll caches after upgrade.
+    if (!$options['no-maintenance']) {
+        // We purge all of MUC's caches here.
+        // Caches are disabled for upgrade by CACHE_DISABLE_ALL so we must set the first arg to true.
+        // This ensures a real config object is loaded and the stores will be purged.
+        // This is the only way we can purge custom caches such as memcache or APC.
+        // Note: all other calls to caches will still used the disabled API.
+        cache_helper::purge_all(true);
+    }
+
     upgrade_core($version, true);
 }
 set_config('release', $release);
@@ -230,4 +273,10 @@ foreach ($settingsoutput as $setting => $value) {
 upgrade_themes();
 
 echo get_string('cliupgradefinished', 'admin', $a)."\n";
+
+if ($options['no-maintenance']) {
+    echo get_string('cliupgradecompletenomaintenanceupgrade', 'admin') . "\n";
+    set_config('nomaintenanceupgraderunning', false);
+}
+
 exit(0); // 0 means success
