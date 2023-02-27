@@ -105,6 +105,10 @@ class redis extends handler {
             $this->port = (int)$CFG->session_redis_port;
         }
 
+        if (isset($CFG->session_redis_encrypt) && $CFG->session_redis_encrypt) {
+            $this->host = 'tls://' . $this->host;
+        }
+
         if (isset($CFG->session_redis_auth)) {
             $this->auth = $CFG->session_redis_auth;
         }

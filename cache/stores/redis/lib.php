@@ -182,7 +182,8 @@ class cachestore_redis extends cache_store implements cache_is_key_aware, cache_
         }
         $password = !empty($configuration['password']) ? $configuration['password'] : '';
         $prefix = !empty($configuration['prefix']) ? $configuration['prefix'] : '';
-        $this->redis = $this->new_redis($configuration['server'], $prefix, $password);
+        $encrypt = (bool) ($configuration['encryption'] ?? false);
+        $this->redis = $this->new_redis($configuration['server'], $prefix, $password, $encrypt);
     }
 
     /**
@@ -194,7 +195,8 @@ class cachestore_redis extends cache_store implements cache_is_key_aware, cache_
      * @param string $password The server connection password
      * @return Redis
      */
-    protected function new_redis($server, $prefix = '', $password = '') {
+    protected function new_redis($server, $prefix = '', $password = '', $encrypt = false) {
+        global $CFG;
         $redis = new Redis();
         // Check if it isn't a Unix socket to set default port.
         $port = ($server[0] === '/') ? null : 6379;
@@ -202,10 +204,16 @@ class cachestore_redis extends cache_store implements cache_is_key_aware, cache_
             $serverconf = explode(':', $server);
             $server = $serverconf[0];
             $port = $serverconf[1];
+
+            // We can encrypt if we aren't unix socket.
+            if ($encrypt) {
+                $server = 'tls://' . $server;
+            }
         }
 
         try {
             if ($redis->connect($server, $port)) {
+
                 if (!empty($password)) {
                     $redis->auth($password);
                 }
